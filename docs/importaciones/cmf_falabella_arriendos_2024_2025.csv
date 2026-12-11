@@ -1,0 +1,4 @@
+ticker,period_end,fiscal_year,fiscal_period,statement,item,value,currency,source,source_url
+FALABELLA.SN,2025-12-31,2025,FY,BS,lease_liabilities,1448083916000,CLP,"CMF, Falabella EEFF consolidados 12/2025 (PDF), nota 20",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90749000&tipoentidad=RVEMI&control=svs&pestania=3
+FALABELLA.SN,2025-12-31,2025,FY,CF,lease_payments,227317820000,CLP,"CMF, Falabella EEFF consolidados 12/2025 (PDF), nota 20",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90749000&tipoentidad=RVEMI&control=svs&pestania=3
+FALABELLA.SN,2024-12-31,2024,FY,CF,lease_payments,211149556000,CLP,"CMF, Falabella EEFF consolidados 12/2025 (PDF), nota 20",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90749000&tipoentidad=RVEMI&control=svs&pestania=3

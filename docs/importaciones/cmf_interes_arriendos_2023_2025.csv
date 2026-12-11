@@ -1,0 +1,9 @@
+ticker,period_end,fiscal_year,fiscal_period,statement,item,value,currency,source,source_url
+CENCOSUD.SN,2025-12-31,2025,FY,CF,lease_interest,84649394000,CLP,"CMF, EEFF consolidados (PDF), conciliación de pasivos de financiamiento",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=93834000&tipoentidad=RVEMI&control=svs&pestania=3
+CENCOSUD.SN,2024-12-31,2024,FY,CF,lease_interest,82713887000,CLP,"CMF, EEFF consolidados (PDF), conciliación de pasivos de financiamiento",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=93834000&tipoentidad=RVEMI&control=svs&pestania=3
+CMPC.SN,2025-12-31,2025,FY,CF,lease_interest,11503000,USD,"CMF, EEFF consolidados (PDF), nota 32",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90222000&tipoentidad=RVEMI&control=svs&pestania=3
+CMPC.SN,2024-12-31,2024,FY,CF,lease_interest,12270000,USD,"CMF, EEFF consolidados (PDF), nota 32",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90222000&tipoentidad=RVEMI&control=svs&pestania=3
+CMPC.SN,2023-12-31,2023,FY,CF,lease_interest,12894000,USD,"CMF, EEFF consolidados (PDF), nota 32",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90222000&tipoentidad=RVEMI&control=svs&pestania=3
+COPEC.SN,2025-12-31,2025,FY,CF,lease_interest,75407000,USD,"CMF, EEFF consolidados (PDF), nota 26",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90690000&tipoentidad=RVEMI&control=svs&pestania=3
+COPEC.SN,2024-12-31,2024,FY,CF,lease_interest,58929000,USD,"CMF, EEFF consolidados (PDF), nota 26",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90690000&tipoentidad=RVEMI&control=svs&pestania=3
+COPEC.SN,2023-12-31,2023,FY,CF,lease_interest,47367000,USD,"CMF, EEFF consolidados (PDF), nota 26",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=90690000&tipoentidad=RVEMI&control=svs&pestania=3

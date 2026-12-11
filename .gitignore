@@ -1,0 +1,13 @@
+# Datos locales (bases, respaldos, caché)
+data/
+# PDF descargados de la CMF
+docs/fuentes_cmf/
+
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+.claude/

@@ -1,0 +1,3 @@
+ticker,period_end,fiscal_year,fiscal_period,statement,item,value,currency,source,source_url
+LTM.SN,2024-12-31,2024,FY,IS,revenue,12833043000,USD,"CMF, estado de resultados consolidado",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=89862200&tipoentidad=RVEMI&control=svs&pestania=3
+LTM.SN,2023-12-31,2023,FY,IS,revenue,11640541000,USD,"CMF, estado de resultados consolidado",https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=89862200&tipoentidad=RVEMI&control=svs&pestania=3

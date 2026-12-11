@@ -1,0 +1,22 @@
+# Core runtime
+fastapi==0.167.0
+uvicorn[standard]==0.49.0
+pydantic==2.12.5
+httpx==0.28.1
+
+# Financial data & numerics
+pandas==2.2.2
+numpy==2.2.6
+scipy==1.13.1
+yfinance==1.2.1
+curl_cffi==0.15.0
+
+# Reporting / export
+openpyxl==3.1.2
+xlsxwriter==3.2.9
+
+# Optional: Banco Central de Chile SI3 (requires credentials)
+bcchapi==1.1.2
+
+# Testing
+pytest==9.2.0

@@ -1,0 +1,5 @@
+ticker,period_end,fiscal_year,fiscal_period,statement,item,value,currency,source,source_url
+LTM.SN,2025-12-31,2025,FY,BS,lease_liabilities,3792861000,USD,"SEC, LATAM 20-F 2025, nota 18 y flujo de efectivo",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+LTM.SN,2025-12-31,2025,FY,CF,lease_payments,463358000,USD,"SEC, LATAM 20-F 2025, nota 18 y flujo de efectivo",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+LTM.SN,2024-12-31,2024,FY,CF,lease_payments,344038000,USD,"SEC, LATAM 20-F 2025, nota 18 y flujo de efectivo",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+LTM.SN,2023-12-31,2023,FY,CF,lease_payments,225358000,USD,"SEC, LATAM 20-F 2025, nota 18 y flujo de efectivo",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm

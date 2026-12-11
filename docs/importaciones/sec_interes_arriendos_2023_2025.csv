@@ -1,0 +1,16 @@
+ticker,period_end,fiscal_year,fiscal_period,statement,item,value,currency,source,source_url
+LTM.SN,2025-12-31,2025,FY,CF,lease_interest,315309000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+LTM.SN,2024-12-31,2024,FY,CF,lease_interest,318267000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+LTM.SN,2023-12-31,2023,FY,CF,lease_interest,224824000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1047716/000104771626000046/ltm-20251231.htm
+ANDINA-B.SN,2025-12-31,2025,FY,CF,lease_interest,2817626000,CLP,"SEC, 20-F 2025",https://data.sec.gov/api/xbrl/companyfacts/CIK0000925261.json
+ANDINA-B.SN,2024-12-31,2024,FY,CF,lease_interest,3277261000,CLP,"SEC, 20-F 2025",https://data.sec.gov/api/xbrl/companyfacts/CIK0000925261.json
+ANDINA-B.SN,2023-12-31,2023,FY,CF,lease_interest,2616945000,CLP,"SEC, 20-F 2025",https://data.sec.gov/api/xbrl/companyfacts/CIK0000925261.json
+CCU.SN,2025-12-31,2025,FY,CF,lease_interest,3188607000,CLP,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/888746/000129281426002680/ccuform20f_2025.htm
+CCU.SN,2024-12-31,2024,FY,CF,lease_interest,1902393000,CLP,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/888746/000129281426002680/ccuform20f_2025.htm
+CCU.SN,2023-12-31,2023,FY,CF,lease_interest,1647488000,CLP,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/888746/000129281426002680/ccuform20f_2025.htm
+ENELCHILE.SN,2025-12-31,2025,FY,CF,lease_interest,24871000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1659939/000110465926050251/enic-20251231x20f.htm
+ENELCHILE.SN,2024-12-31,2024,FY,CF,lease_interest,11990000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1659939/000110465926050251/enic-20251231x20f.htm
+ENELCHILE.SN,2023-12-31,2023,FY,CF,lease_interest,11535000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/1659939/000110465926050251/enic-20251231x20f.htm
+SQM-B.SN,2025-12-31,2025,FY,CF,lease_interest,2951000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/909037/000090903726000023/sqm-20251231.htm
+SQM-B.SN,2024-12-31,2024,FY,CF,lease_interest,2820000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/909037/000090903726000023/sqm-20251231.htm
+SQM-B.SN,2023-12-31,2023,FY,CF,lease_interest,2038000,USD,"SEC, 20-F 2025",https://www.sec.gov/Archives/edgar/data/909037/000090903726000023/sqm-20251231.htm
