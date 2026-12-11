@@ -334,6 +334,7 @@ def build_report(
             f"{fmt_money(snapshot.market_cap, snapshot.currency)}; "
             f"rango 52 semanas {fmt_num(snapshot.week52_low, 2)} – {fmt_num(snapshot.week52_high, 2)}; "
             f"beta {fmt_num(snapshot.beta, 2)}."
+            + (f" {snapshot.market_cap_note}" if snapshot.market_cap_note else "")
         ), evidence=[snapshot.beta_note or "Beta no calculable"]))
         market_blocks.append(ReportBlock(kind="table", table={
             "columns": ["Ventana", "Retorno", "Volatilidad anual.", "Máx. caída", "Observaciones"],

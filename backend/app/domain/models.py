@@ -202,6 +202,7 @@ class MarketSnapshot(BaseModel):
     price: float | None = None
     currency: str | None = None
     market_cap: float | None = None
+    market_cap_note: str | None = None
     shares_outstanding: float | None = None
     week52_high: float | None = None
     week52_low: float | None = None
@@ -209,6 +210,11 @@ class MarketSnapshot(BaseModel):
     beta: float | None = None
     beta_benchmark: str | None = None
     beta_note: str | None = None
+    beta_r_squared: float | None = None
+    beta_observations: int | None = None
+    beta_start: str | None = None
+    beta_end: str | None = None
+    beta_frequency: str | None = None
     dividend_yield: float | None = None
     source: str | None = None
     source_url: str | None = None

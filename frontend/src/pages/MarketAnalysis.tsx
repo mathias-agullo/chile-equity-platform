@@ -1,6 +1,6 @@
 import { api } from "../api";
 import { TimeSeriesChart } from "../components/charts";
-import { Badge, Card, CardBody, CardHead, DataTable, Empty, ErrorBox, Loading, PageHeader, SectionTitle, Stat, useAsync } from "../components/ui";
+import { Badge, Card, CardBody, CardHead, DataTable, Empty, ErrorBox, Loading, PageHeader, SectionTitle, Stat, useAsync, Note } from "../components/ui";
 import { useCompany } from "../company";
 import { fmtDate, fmtMoney, fmtNumber, fmtPct, fmtX } from "../format";
 
@@ -56,9 +56,17 @@ export default function MarketAnalysis() {
               />
             </Card>
             <Card>
-              <Stat label="Beta (vs. proxy)" value={fmtNumber(snap.beta, 2)} sub={`Volumen 30d: ${fmtNumber(snap.volume_avg_30d, 0)}`} small />
+              <Stat label="Beta estimada" value={fmtNumber(snap.beta, 2)} sub={`Volumen 30d: ${fmtNumber(snap.volume_avg_30d, 0)}`} small />
             </Card>
           </div>
+
+          {snap.market_cap_note && <Note>{snap.market_cap_note}</Note>}
+
+          {snap.beta_note && (
+            <Note>
+              {snap.beta_note} La valorización puede usar un supuesto de 1,0 en vez de esta estimación.
+            </Note>
+          )}
 
           <div className="section grid cols-2">
             <Card>

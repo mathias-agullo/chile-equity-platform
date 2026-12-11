@@ -72,9 +72,9 @@ def value_bank(conn: sqlite3.Connection, ticker: str) -> BankResult:
         return out
 
     tpm, tpm_date = service._tpm(conn)
-    obs, r2 = service._parse_beta_note(snapshot.beta_note)
     market = default_wacc_inputs(
-        beta_value=snapshot.beta, beta_obs=obs, beta_r2=r2, interest_expense=None,
+        beta_value=snapshot.beta, beta_benchmark=snapshot.beta_benchmark,
+        beta_obs=snapshot.beta_observations, beta_r2=snapshot.beta_r_squared, interest_expense=None,
         total_debt=None, market_cap=None, tax_rate_effective=None,
         tpm_percent=tpm, tpm_date=tpm_date)
     out.fiscal_year = panel.periods[last].fiscal_year
@@ -97,5 +97,6 @@ def value_bank(conn: sqlite3.Connection, ticker: str) -> BankResult:
         out.upside = out.value_per_share / out.current_price - 1
     if len(recent) == 3 and recent[0] > recent[1] > recent[2]:
         out.notes.append("La rentabilidad sobre el patrimonio cayó en cada uno de los últimos 3 años.")
+    out.notes.append(market.beta.rationale)
     out.notes.append(GENERAL)
     return out

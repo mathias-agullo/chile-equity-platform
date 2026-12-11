@@ -157,6 +157,9 @@ export default function Profile() {
                       label="Capitalización"
                       value={fmtMoney(summary.data.market.market_cap, summary.data.market.currency, { compact: true })}
                     />
+                    {summary.data.market.market_cap_note && (
+                      <p className="note">{summary.data.market.market_cap_note}</p>
+                    )}
                     <Row
                       label="Acciones en circulación"
                       value={fmtShares(summary.data.market.shares_outstanding)}

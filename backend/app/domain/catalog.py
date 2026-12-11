@@ -272,3 +272,70 @@ def peers_for(ticker: str) -> list[str]:
         c.ticker for c in COMPANIES
         if c.industry_group == seed.industry_group and c.ticker != ticker
     ]
+
+# ---------------------------------------------------------------------------
+# Series de acciones
+# ---------------------------------------------------------------------------
+def _miles(value: float, decimals: int = 0) -> str:
+    return f"{value:,.{decimals}f}".translate(str.maketrans(",.", ".,"))
+
+
+@dataclass(frozen=True)
+class ShareStructure:
+    """Empresas con dos series. ``classes``: serie -> (acciones, peso económico).
+
+    El patrimonio pertenece a todas las series; el peso es el dividendo de cada acción
+    respecto de la serie de peso 1.
+    """
+
+    traded: str
+    classes: dict[str, tuple[int, float]]
+    source: str
+    source_url: str
+    as_of: str
+    symbols: dict[str, str]  # serie -> símbolo de cotización
+
+    @property
+    def total(self) -> int:
+        return sum(n for n, _ in self.classes.values())
+
+    @property
+    def equivalent(self) -> float:
+        """Divisor del patrimonio que da el valor de una acción de la serie transada."""
+        return sum(n * w for n, w in self.classes.values()) / self.classes[self.traded][1]
+
+    def market_cap(self, prices: dict[str, float | None], traded_price: float | None
+                   ) -> tuple[float | None, str]:
+        """Cada serie a su precio. Si falta alguno se usa el de la transada y se dice."""
+        missing = [k for k in self.classes if not prices.get(k)]
+        if not missing:
+            detail = " + ".join(f"serie {k} {_miles(n)} × {_miles(prices[k])}" for k, (n, _) in self.classes.items())
+            return sum(n * prices[k] for k, (n, _) in self.classes.items()), (
+                f"Capitalización con el precio de cada serie: {detail} (CLP).")
+        if not traded_price:
+            return None, "Capitalización no disponible: sin precio de ninguna serie."
+        return self.total * traded_price, (
+            f"LIMITACIÓN: sin precio de la serie {', '.join(missing)}; la capitalización valora "
+            f"todas las acciones al precio de la serie {self.traded} y puede estar distorsionada.")
+
+    def describe(self) -> str:
+        parts = ", ".join(f"serie {k}: {_miles(n)} (peso {_miles(w, 1) if w % 1 else int(w)})" for k, (n, w) in self.classes.items())
+        return (f"Acciones equivalentes de la serie {self.traded}: suma de acciones por peso "
+                f"económico / peso de la serie {self.traded}. {parts}. Total real: {_miles(self.total)}. "
+                f"{self.source}, datos al {self.as_of}.")
+
+
+SHARE_STRUCTURES: dict[str, ShareStructure] = {
+    # La serie B recibe 10% más de dividendo que la A; la A elige 12 de 14 directores.
+    "ANDINA-B.SN": ShareStructure(
+        traded="B", classes={"A": (473_289_301, 1.0), "B": (473_281_303, 1.1)},
+        source="Form 20-F 2024 de Embotelladora Andina (SEC), nota de patrimonio",
+        source_url="https://www.sec.gov/Archives/edgar/data/925261/000141057825000473/akoa-20241231x20f.htm",
+        as_of="2024-12-31", symbols={"A": "ANDINA-A.SN", "B": "ANDINA-B.SN"}),
+    # Mismos derechos económicos; difieren en la elección de directores.
+    "SQM-B.SN": ShareStructure(
+        traded="B", classes={"A": (142_818_904, 1.0), "B": (142_818_904, 1.0)},
+        source="Form 20-F 2025 de SQM (SEC)",
+        source_url="https://www.sec.gov/Archives/edgar/data/909037/000090903726000023/sqm-20251231.htm",
+        as_of="2025-12-31", symbols={"A": "SQM-A.SN", "B": "SQM-B.SN"}),
+}

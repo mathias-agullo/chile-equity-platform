@@ -96,9 +96,9 @@ def return_table(series: pd.Series, risk_free: float | None = None) -> list[Retu
 
 
 def beta(stock: pd.Series, benchmark: pd.Series, window_days: int = 1825) -> dict:
-    stock_ret = stock.dropna().pct_change().dropna()
-    bench_ret = benchmark.dropna().pct_change().dropna()
-    joined = pd.concat([stock_ret.rename("s"), bench_ret.rename("b")], axis=1).dropna()
+    # primero las fechas comunes: así ambos retornos cubren exactamente el mismo intervalo
+    levels = pd.concat([stock.rename("s"), benchmark.rename("b")], axis=1).dropna()
+    joined = levels.pct_change().dropna()
     if len(joined) > 2:
         cutoff = joined.index.max() - pd.Timedelta(days=window_days)
         joined = joined[joined.index >= cutoff]
@@ -122,6 +122,8 @@ def beta(stock: pd.Series, benchmark: pd.Series, window_days: int = 1825) -> dic
     correlation = float(np.corrcoef(x, y)[0, 1])
     return {
         "beta": slope,
+        "start": joined.index.min().date().isoformat(),
+        "end": joined.index.max().date().isoformat(),
         "observations": int(len(joined)),
         "r_squared": correlation ** 2,
         "status": MetricStatus.OK,
@@ -163,6 +165,8 @@ def snapshot(
 
     beta_value = None
     beta_note = None
+    result: dict = {}
+    bench_name = None if bench_series is None else str(bench_series.name or BENCHMARK_NAME)
     if bench_series is not None and not bench_series.empty:
         result = beta(prices["adj_close"] if "adj_close" in prices else prices["close"], bench_series)
         beta_value = result["beta"]
@@ -170,8 +174,9 @@ def snapshot(
             beta_note = result.get("reason")
         else:
             beta_note = (
-                f"Beta calculada contra {BENCHMARK_NAME} con {result['observations']} "
-                f"retornos diarios; R² = {result['r_squared']:.2f}."
+                f"Beta individual de la acción contra {bench_name}: {result['observations']} "
+                f"retornos diarios entre {result['start']} y {result['end']}; "
+                f"R² = {result['r_squared']:.3f}."
             )
 
     div_yield = None
@@ -192,8 +197,13 @@ def snapshot(
         week52_low=low,
         volume_avg_30d=volume_avg,
         beta=beta_value,
-        beta_benchmark=BENCHMARK_NAME,
+        beta_benchmark=bench_name,
         beta_note=beta_note,
+        beta_r_squared=result.get("r_squared"),
+        beta_observations=result.get("observations"),
+        beta_start=result.get("start"),
+        beta_end=result.get("end"),
+        beta_frequency="diaria" if result else None,
         dividend_yield=div_yield,
         source=source,
         source_url=f"https://finance.yahoo.com/quote/{ticker}",

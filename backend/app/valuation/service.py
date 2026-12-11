@@ -11,7 +11,6 @@ y se devuelve el motivo, en lugar de completar con ceros.
 
 from __future__ import annotations
 
-import re
 import sqlite3
 
 import pandas as pd
@@ -19,8 +18,8 @@ import pandas as pd
 from app.analytics import market as market_analytics
 from app.analytics.panel import FinancialPanel, load_panel
 from app.core import cache
-from app.core.config import DEFAULT_DCF_HORIZON
-from app.domain.catalog import COMPANIES
+from app.core.config import DATA_DIR, DEFAULT_DCF_HORIZON
+from app.domain.catalog import COMPANIES, SHARE_STRUCTURES
 from app.domain.models import Assumption, MarketSnapshot, MultipleOut
 from app.storage import repository as repo
 from app.valuation.dcf import DCFCheck, DCFInputs, DCFResult, run_dcf
@@ -30,7 +29,6 @@ from app.valuation.sensitivity import scenarios as build_scenarios
 from app.valuation.wacc import WACCInputs, WACCResult, compute_wacc, default_wacc_inputs
 
 DEFAULT_ERP = 0.06
-DEFAULT_BETA = 1.0
 DEFAULT_TAX = 0.27
 # Umbral de credibilidad de la D&A informada (0,3% de los ingresos). Por debajo
 # de este nivel se considera que la fuente no capturó la partida.
@@ -55,36 +53,77 @@ class ValuationUnsupported(Exception):
 # ---------------------------------------------------------------------------
 # Datos base
 # ---------------------------------------------------------------------------
-def benchmark_series(conn: sqlite3.Connection) -> pd.Series:
+IPSA_FILE = DATA_DIR / "ipsa.csv"  # opcional: columnas date,close,source
+
+
+def _ipsa_series() -> pd.Series | None:
+    """IPSA cargado a mano. Un archivo mal formado falla a la vista; no se ignora."""
+    if not IPSA_FILE.exists():
+        return None
+    frame = pd.read_csv(IPSA_FILE, parse_dates=["date"])
+    series = frame.set_index("date")["close"].astype(float).sort_index()
+    gaps = series.index.to_series().diff().dt.days
+    if series.index.has_duplicates or (series <= 0).any() or series.isna().any() or gaps.median() > 4:
+        raise ValueError(f"{IPSA_FILE.name}: se esperan cierres diarios positivos y sin fechas repetidas.")
+    series.name = f"IPSA ({frame['source'].iloc[0]})"
+    return series
+
+
+def benchmark_series(conn: sqlite3.Connection, exclude: str | None = None) -> pd.Series:
+    """IPSA si está cargado; si no, índice equiponderado sin la empresa analizada."""
+    ipsa = _ipsa_series()
+    if ipsa is not None:
+        return ipsa
     prices: dict[str, pd.DataFrame] = {}
     for company in COMPANIES:
+        if company.ticker == exclude:
+            continue
         frame = repo.load_prices(conn, company.ticker)
         if not frame.empty:
             prices[company.ticker] = frame
     index = market_analytics.build_equal_weight_index(prices)
     if index.empty:
-        return index
-    return index["level"]
+        return pd.Series(dtype=float)
+    name = market_analytics.BENCHMARK_NAME
+    return index["level"].rename(f"{name}, sin {exclude}" if exclude else name)
 
 
-def market_snapshot_for(conn: sqlite3.Connection, ticker: str) -> MarketSnapshot:
+def _quote(conn: sqlite3.Connection, symbol: str) -> tuple[dict, str | None]:
+    """La última cotización buena, aunque Yahoo esté caído; viaja con su fecha."""
     from app.providers.base import utc_now
     from app.providers.yahoo import YahooFinanceProvider
 
     def fetch_and_save() -> dict:
-        fresh = YahooFinanceProvider().fetch_quote(ticker)
+        fresh = YahooFinanceProvider().fetch_quote(symbol)
         if not (fresh.get("shares_outstanding") or fresh.get("market_cap")):
             raise ValueError("cotización vacía")  # no pisar la guardada
-        repo.save_quote(conn, ticker, fresh, utc_now())
+        repo.save_quote(conn, symbol, fresh, utc_now())
         return fresh
 
-    if cache.get(f"quote_network_disabled:{ticker}") is None:
+    if cache.get(f"quote_network_disabled:{symbol}") is None:
         try:
-            cache.get_or_set(f"quote:{ticker}", fetch_and_save, ttl_seconds=900)
+            cache.get_or_set(f"quote:{symbol}", fetch_and_save, ttl_seconds=900)
         except Exception:  # noqa: BLE001 - el mercado es complementario
             pass
-    # La última cotización buena, aunque Yahoo esté caído; viaja con su fecha.
-    quote, quoted_at = repo.load_quote(conn, ticker)
+    return repo.load_quote(conn, symbol)
+
+
+def _series_market_cap(conn: sqlite3.Connection, ticker: str, quote: dict,
+                       last_close: float) -> tuple[float | None, str]:
+    structure = SHARE_STRUCTURES[ticker]
+    prices: dict[str, float | None] = {}
+    for series, symbol in structure.symbols.items():
+        other = quote if symbol == ticker else _quote(conn, symbol)[0]
+        prices[series] = other.get("price")
+    traded = quote.get("price") or last_close
+    prices[structure.traded] = traded
+    return structure.market_cap(prices, traded)
+
+
+def market_snapshot_for(conn: sqlite3.Connection, ticker: str) -> MarketSnapshot:
+    from app.providers.base import utc_now
+
+    quote, quoted_at = _quote(conn, ticker)
 
     prices = repo.load_prices(conn, ticker)
     if prices.empty:
@@ -96,17 +135,26 @@ def market_snapshot_for(conn: sqlite3.Connection, ticker: str) -> MarketSnapshot
     dolar = repo.macro_latest(conn).get("dolar")
     fx = float(dolar["value"]) if dolar and dolar.get("value") else None
 
-    return market_analytics.snapshot(
+    structure = SHARE_STRUCTURES.get(ticker)
+    cap_note = None
+    if structure:  # Yahoo informa solo la serie transada
+        cap, cap_note = _series_market_cap(
+            conn, ticker, quote, float(prices["close"].dropna().iloc[-1]))
+        quote = {**quote, "shares_outstanding": structure.total, "market_cap": cap}
+
+    result = market_analytics.snapshot(
         ticker,
         prices,
         quote=quote,
         fx_cpl_usd=fx,
         source="yahoo_finance",
         retrieved_at=quoted_at or utc_now(),
-        bench_series=benchmark_series(conn),
+        bench_series=benchmark_series(conn, exclude=ticker),
         dividends_paid=dividends,
         reporting_currency=company["reporting_currency"] if company else None,
     )
+    result.market_cap_note = cap_note
+    return result
 
 
 def _last_close(conn: sqlite3.Connection, ticker: str) -> float | None:
@@ -391,17 +439,6 @@ def _guard_terminal_value(
     )
 
 
-def _parse_beta_note(note: str | None) -> tuple[int | None, float | None]:
-    if not note:
-        return None, None
-    obs = re.search(r"con (\d+) retornos", note)
-    r2 = re.search(r"R² = ([\d.]+)", note)
-    return (
-        int(obs.group(1)) if obs else None,
-        float(r2.group(1).rstrip(".")) if r2 else None,
-    )
-
-
 def _market_and_wacc(
     conn: sqlite3.Connection,
     ticker: str,
@@ -415,7 +452,14 @@ def _market_and_wacc(
     """Bloque de mercado y costo de capital compartido por ambos modelos."""
     prices_exist = not repo.load_prices(conn, ticker).empty
     snapshot = market_snapshot_for(conn, ticker) if prices_exist else None
-    if snapshot and snapshot.shares_outstanding:
+    shares_source = "Estados financieros"
+    structure = SHARE_STRUCTURES.get(ticker)
+    if structure:
+        shares = structure.equivalent
+        shares_note, shares_kind = structure.describe(), "computed"
+        shares_source = structure.source
+    elif snapshot and snapshot.shares_outstanding:
+        shares_source = "Yahoo Finance"
         shares = float(snapshot.shares_outstanding)
         shares_note = ("Acciones en circulación informadas por Yahoo Finance "
                        f"(consulta del {(snapshot.retrieved_at or '')[:10]}).")
@@ -426,10 +470,12 @@ def _market_and_wacc(
         shares_kind = "computed" if shares else "assumption_default"
 
     beta_value = snapshot.beta if snapshot else None
-    beta_obs, beta_r2 = _parse_beta_note(snapshot.beta_note if snapshot else None)
+    beta_obs = snapshot.beta_observations if snapshot else None
+    beta_r2 = snapshot.beta_r_squared if snapshot else None
+    if snapshot and snapshot.market_cap_note:
+        warnings.append(snapshot.market_cap_note)
     if beta_value is None:
-        beta_value = DEFAULT_BETA
-        warnings.append("No se pudo estimar beta; se usa 1.0 como valor neutral editable.")
+        warnings.append("No se pudo estimar beta; se usa 1,0 como supuesto neutral editable.")
 
     interest = panel.get("interest_expense", idx)
     total_debt = panel.get("total_debt", idx)
@@ -446,6 +492,7 @@ def _market_and_wacc(
 
     wacc_inputs = default_wacc_inputs(
         beta_value=beta_value,
+        beta_benchmark=snapshot.beta_benchmark if snapshot else None,
         beta_obs=beta_obs,
         beta_r2=beta_r2,
         interest_expense=interest,
@@ -471,7 +518,8 @@ def _market_and_wacc(
             "simplificación: para una valorización en moneda extranjera debería usarse "
             "una tasa libre de riesgo en esa moneda."
         )
-    return wacc_inputs, wacc_result, market_cap, snapshot, shares, shares_kind, shares_note
+    return (wacc_inputs, wacc_result, market_cap, snapshot, shares, shares_kind, shares_note,
+            shares_source)
 
 
 def _terminal_growth(wacc: float, warnings: list[str]) -> float:
@@ -679,7 +727,7 @@ def _build_driver_inputs(
             "del patrimonio para evitar doble conteo; revisar si corresponden a asociadas."
         )
 
-    wacc_inputs, wacc_result, market_cap, snapshot, shares, shares_kind, shares_note = (
+    wacc_inputs, wacc_result, market_cap, snapshot, shares, shares_kind, shares_note, shares_source = (
         _market_and_wacc(conn, ticker, panel, idx, period, tax_rate, tax_kind, warnings)
     )
     if shares is None:
@@ -733,7 +781,7 @@ def _build_driver_inputs(
                                  source=None, as_of=period.end_date,
                                  rationale="No se suman asociadas automáticamente (evita doble conteo)."),
         "shares_outstanding": Assumption(value=shares, unit="shares", kind=shares_kind,
-                                         source="Yahoo Finance" if shares_kind == "observed" else "Estados financieros",
+                                         source=shares_source,
                                          as_of=period.end_date if shares_kind != "observed" else None,
                                          rationale=shares_note),
     }
@@ -889,7 +937,7 @@ def _build_direct_inputs(
             "del patrimonio para evitar doble conteo; revisar si corresponden a asociadas."
         )
 
-    wacc_inputs, wacc_result, _, snapshot, shares, shares_kind, shares_note = (
+    wacc_inputs, wacc_result, _, snapshot, shares, shares_kind, shares_note, shares_source = (
         _market_and_wacc(conn, ticker, panel, idx, period, tax_rate, tax_kind, warnings)
     )
     if shares is None:
@@ -933,7 +981,7 @@ def _build_direct_inputs(
                                  source=None, as_of=period.end_date,
                                  rationale="No se suman asociadas automáticamente (evita doble conteo)."),
         "shares_outstanding": Assumption(value=shares, unit="shares", kind=shares_kind,
-                                         source="Yahoo Finance" if shares_kind == "observed" else "Estados financieros",
+                                         source=shares_source,
                                          as_of=period.end_date if shares_kind != "observed" else None,
                                          rationale=shares_note),
     }
@@ -1184,6 +1232,8 @@ def multiples_for(
         return [], {}, ["Sin estados financieros cargados."]
     idx = len(panel.periods) - 1
     snapshot = market_snapshot_for(conn, ticker)
+    if snapshot.market_cap_note:
+        notes.append(snapshot.market_cap_note)
     fx = _fx_to_currency(conn, panel.currency)
     market_cap_reporting = None
     if snapshot.market_cap is not None and fx:

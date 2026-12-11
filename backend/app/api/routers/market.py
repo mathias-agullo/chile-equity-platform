@@ -28,7 +28,7 @@ def get_market(
         }
 
     snapshot = valuation_service.market_snapshot_for(conn, resolved)
-    bench = valuation_service.benchmark_series(conn)
+    bench = valuation_service.benchmark_series(conn, exclude=resolved)
     series = prices["adj_close"].dropna()
     tpm = repo.macro_latest(conn).get("tpm")
     rf = float(tpm["value"]) / 100.0 if tpm else None
@@ -43,10 +43,11 @@ def get_market(
         "returns": [r.model_dump(mode="json") for r in returns],
         "beta": beta_info,
         "benchmark": {
-            "name": market_analytics.BENCHMARK_NAME,
-            "is_official": False,
-            "note": "Yahoo no publica el IPSA; el benchmark es un índice propio "
-                    "equiponderado con las empresas del catálogo.",
+            "name": str(bench.name or market_analytics.BENCHMARK_NAME),
+            "is_official": str(bench.name).startswith("IPSA"),
+            "note": "Cierres del IPSA cargados desde data/ipsa.csv." if str(bench.name).startswith("IPSA")
+                    else "Yahoo no publica el IPSA; el benchmark es un índice propio equiponderado "
+                         "con las empresas del catálogo, sin la empresa analizada.",
         },
         "multiples": [m.model_dump(mode="json") for m in multiples],
         "multiple_inputs": inputs,

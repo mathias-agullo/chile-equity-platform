@@ -75,6 +75,12 @@ export interface MarketSnapshot {
   beta: number | null;
   beta_benchmark: string | null;
   beta_note: string | null;
+  market_cap_note: string | null;
+  beta_r_squared: number | null;
+  beta_observations: number | null;
+  beta_start: string | null;
+  beta_end: string | null;
+  beta_frequency: string | null;
   dividend_yield: number | null;
   source: string | null;
   source_url: string | null;

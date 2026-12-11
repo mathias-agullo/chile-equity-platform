@@ -155,6 +155,7 @@ def compute_wacc(inputs: WACCInputs) -> WACCResult:
 def default_wacc_inputs(
     *,
     beta_value: float | None,
+    beta_benchmark: str | None = None,
     beta_obs: int | None,
     beta_r2: float | None,
     interest_expense: float | None,
@@ -221,37 +222,33 @@ def default_wacc_inputs(
         we = equity_market_value / (equity_market_value + total_debt)
         wd = 1.0 - we
 
-    beta_rationale = "Beta no estimable con los precios disponibles; se requiere ingreso manual."
-    beta_kind = "computed"
-    beta_used = beta_value
+    bench = beta_benchmark or "el índice proxy"
+    beta_kind = "assumption_default"
+    beta_used = DEFAULT_BETA
     if beta_value is None:
-        beta_used = DEFAULT_BETA
-        beta_kind = "assumption_default"
-    elif (
-        beta_r2 is None
-        or beta_r2 < MIN_BETA_R2
-        or not (MIN_BETA <= beta_value <= MAX_BETA)
-    ):
-        beta_used = DEFAULT_BETA
-        beta_kind = "assumption_default"
         beta_rationale = (
-            f"La beta estimada ({beta_value:.2f}) no es suficientemente fiable "
-            f"(R²={beta_r2:.2f} con el índice proxy, que no replica el IPSA). Se usa "
-            "1,00 neutral y editable; la estimación se conserva como referencia."
-            if beta_r2 is not None
-            else "La beta estimada no tiene R² disponible; se usa 1,00 neutral y editable."
+            "SUPUESTO, no estimación: beta 1,00. No hay observaciones suficientes para "
+            "estimar la beta de la acción."
         )
-    elif beta_r2 is not None:
+    elif beta_r2 is None or beta_r2 < MIN_BETA_R2 or not (MIN_BETA <= beta_value <= MAX_BETA):
+        detail = f"R²={beta_r2:.3f}" if beta_r2 is not None else "sin R²"
         beta_rationale = (
-            f"{beta_obs} observaciones, R²={beta_r2:.2f}. La beta se estimó contra un "
-            "índice proxy equiponderado, no contra el IPSA oficial."
+            f"SUPUESTO, no estimación: beta 1,00 neutral y editable. La beta estimada "
+            f"({beta_value:.2f}, {detail}, contra {bench}) no cumple R² ≥ {MIN_BETA_R2:.2f} "
+            f"y beta entre {MIN_BETA:.2f} y {MAX_BETA:.2f}; se conserva solo como referencia."
+        )
+    else:
+        beta_kind, beta_used = "computed", beta_value
+        beta_rationale = (
+            f"Beta individual estimada contra {bench}: {beta_obs} observaciones diarias, "
+            f"R²={beta_r2:.3f}."
         )
 
     beta_assumption = Assumption(
         value=beta_used,
         unit="x",
         kind=beta_kind,  # type: ignore[arg-type]
-        source="Regresión de retornos diarios vs. índice proxy" if beta_kind == "computed" else None,
+        source=f"Regresión de retornos diarios vs. {bench}" if beta_kind == "computed" else None,
         as_of=as_of,
         rationale=beta_rationale,
     )

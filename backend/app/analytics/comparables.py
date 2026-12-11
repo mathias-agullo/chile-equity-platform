@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.analytics.panel import load_panel
 from app.analytics.ratios import compute_ratio_series
-from app.domain.catalog import BY_TICKER, peers_for
+from app.domain.catalog import BY_TICKER, SHARE_STRUCTURES, peers_for
 from app.storage import repository as repo
 from app.valuation import service as valuation_service
 
@@ -109,6 +109,11 @@ def build_comparison(conn: sqlite3.Connection, ticker: str,
         "automáticamente para evitar mezclar unidades.",
         "Los indicadores porcentuales y los múltiplos sí son comparables entre monedas.",
     ]
+    for t in tickers:
+        if t in SHARE_STRUCTURES:
+            note = valuation_service.market_snapshot_for(conn, t).market_cap_note
+            if note:
+                notes.append(f"{BY_TICKER[t].name}: {note}")
     if any(r.is_financial for r in rows):
         notes.append(
             "La comparación incluye instituciones financieras: EBITDA, EV/EBITDA y "

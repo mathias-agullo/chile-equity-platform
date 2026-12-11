@@ -66,7 +66,7 @@ def get_defaults(ticker: str, conn: sqlite3.Connection = Depends(get_conn)) -> D
         inputs, wacc_inputs, wacc_result, warnings = service.build_default_inputs(conn, resolved)
     except service.ValuationUnsupported as exc:
         return DefaultsResponse(ticker=resolved, supported=False, reason=exc.reason)
-    price = service._last_close(conn, resolved)
+    price = service._price_in_currency(conn, resolved, inputs.currency)
     return DefaultsResponse(
         ticker=resolved, supported=True, currency=inputs.currency,
         assumptions=inputs.assumptions,

@@ -301,7 +301,7 @@ export default function Valuation() {
                   label="Valor patrimonial (Equity Value)"
                   value={fmtMoney(result.equity_value, result.currency)}
                 />
-                <Row label="Acciones en circulación" value={fmtNumber(result.shares_outstanding, 0)} />
+                <Row label="Acciones usadas por valor unitario" value={fmtNumber(result.shares_outstanding, 0)} />
                 <Row
                   label={result.level === "no_concluyente" ? "Valor por acción (punto central, no concluyente)" : "Valor por acción"}
                   value={result.value_per_share !== null ? fmtMoney(result.value_per_share, result.currency) : "—"}
