@@ -6,6 +6,9 @@ Reúne estados financieros, precios e indicadores macroeconómicos, calcula rati
 
 > **No es una recomendación de inversión.** El valor razonable estimado depende de los supuestos y de la metodología, y puede cambiar de forma significativa. Varios supuestos por defecto (beta, prima de riesgo de mercado) son genéricos.
 
+> [!WARNING]
+> **Una instalación nueva usa datos de Yahoo Finance sin corregir.** Sus cifras y valores razonables estimados pueden diferir de los contrastados y corregidos con la CMF, documentados en `docs/`. Esas correcciones no vienen incluidas ni se aplican solas.
+
 ## Requisitos
 
 - Python 3.12
@@ -48,8 +51,6 @@ cd backend
 python -m app.ingest.cmf                                      # descarga y compara
 python -m app.ingest.cmf CENCOSUD.SN --importar interest_expense
 ```
-
-Una instalación nueva usa los datos de Yahoo Finance, por lo que sus cifras pueden diferir de las de la verificación documentada en `docs/`, que incluye correcciones manuales y datos de la CMF.
 
 ## Pruebas
 
