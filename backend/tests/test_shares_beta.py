@@ -41,7 +41,6 @@ def test_valuation_uses_all_series(monkeypatch, ticker):
                               shares_outstanding=structure.classes["B"][0])
     monkeypatch.setattr(service.repo, "load_prices", lambda c, t: pd.DataFrame({"close": [1.0]}))
     monkeypatch.setattr(service, "market_snapshot_for", lambda c, t: snapshot)
-    monkeypatch.setattr(service, "_tpm", lambda c: (4.5, "2026-01-01"))
     panel = SimpleNamespace(currency="CLP", get=lambda item, i: 1e11 if item == "total_debt" else None)
     out = service._market_and_wacc(None, ticker, panel, 0,
                                    SimpleNamespace(end_date=date(2025, 12, 31)),
@@ -97,7 +96,7 @@ def test_beta_needs_enough_observations():
 def _wacc(beta, r2):
     return default_wacc_inputs(
         beta_value=beta, beta_obs=500, beta_r2=r2, interest_expense=None, total_debt=None,
-        market_cap=None, tax_rate_effective=None, tpm_percent=4.5, tpm_date=None).beta
+        market_cap=None, tax_rate_effective=None).beta
 
 
 def test_r2_threshold_is_not_rounded():

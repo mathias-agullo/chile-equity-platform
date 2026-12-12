@@ -105,6 +105,7 @@ const KIND_LABEL: Record<AssumptionKind, string> = {
   observed: "dato observado",
   computed: "cálculo",
   assumption_default: "supuesto",
+  manual_assumption: "supuesto manual",
   user_input: "entrada usuario",
 };
 

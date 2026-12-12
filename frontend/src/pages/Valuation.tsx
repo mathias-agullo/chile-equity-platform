@@ -22,6 +22,7 @@ export default function Valuation() {
   const { ticker, company } = useCompany();
   const [defaults, setDefaults] = useState<DefaultsResponse | null>(null);
   const [result, setResult] = useState<DCFResult | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [sensitivity, setSensitivity] = useState<SensitivityMatrix[]>([]);
   const [scenarios, setScenarios] = useState<ScenarioSet | null>(null);
   const [loading, setLoading] = useState(false);
@@ -57,6 +58,7 @@ export default function Valuation() {
 
           return api.runDcf(tk, {}, {}).then((res) => {
             setResult(res.result);
+            setWarnings(res.warnings);
             return Promise.all([
               api.sensitivity(tk, {}, {}).catch(() => ({ matrices: [] })),
               api.scenarios(tk, {}, {}).catch(() => null),
@@ -103,6 +105,7 @@ export default function Valuation() {
           setError(res.reason ?? "Valorización no soportada.");
         } else {
           setResult(res.result ?? null);
+          setWarnings(res.warnings);
         }
         return Promise.all([
           api.sensitivity(ticker, dcfPayload, waccPayload).catch(() => ({ matrices: [] })),
@@ -154,6 +157,15 @@ export default function Valuation() {
           </strong>
           {result.checks.filter((c) => c.code === "review_note").map((c) => (
             <div key={c.message}>{c.message}</div>
+          ))}
+        </Callout>
+      )}
+
+      {warnings.length > 0 && (
+        <Callout tone="warning">
+          <strong>Advertencias de la valorización</strong>
+          {warnings.map((w, idx) => (
+            <div key={idx}>{w}</div>
           ))}
         </Callout>
       )}

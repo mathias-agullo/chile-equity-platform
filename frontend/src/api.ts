@@ -5,6 +5,7 @@ export type AssumptionKind =
   | "observed"
   | "computed"
   | "assumption_default"
+  | "manual_assumption"
   | "user_input";
 
 export type MetricStatus = "ok" | "undefined" | "insufficient_data" | "not_applicable";
@@ -101,6 +102,7 @@ export interface CompanySummary {
     total_assets: number | null;
     net_debt: number | null;
     equity: number | null;
+    net_debt_includes_leases?: boolean;
   } | null;
   market: MarketSnapshot | null;
   quality: DataQualityReport;

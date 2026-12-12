@@ -61,6 +61,8 @@ def company_summary(ticker: str, conn: sqlite3.Connection = Depends(get_conn)) -
             "net_income": panel.get("net_income_parent", idx) or panel.get("net_income", idx),
             "total_assets": panel.get("total_assets", idx),
             "net_debt": panel.get("net_debt", idx),
+            # Solo para la etiqueta: la deuda neta incluye pasivos por arrendamientos cuando los hay.
+            "net_debt_includes_leases": bool(panel.get("lease_liabilities", idx)),
             "equity": panel.get("equity_parent", idx),
         }
 

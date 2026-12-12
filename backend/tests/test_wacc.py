@@ -79,8 +79,8 @@ def test_wacc_missing_components():
 def test_cost_of_debt_never_below_risk_free(interest, expected):
     from app.valuation.wacc import default_wacc_inputs
 
+    # rf de prueba CLP = 5% (conftest)
     inputs = default_wacc_inputs(
         beta_value=None, beta_obs=None, beta_r2=None, interest_expense=interest,
-        total_debt=1000.0, market_cap=1000.0, tax_rate_effective=0.27,
-        tpm_percent=5.0, tpm_date="2026-01-01")
+        total_debt=1000.0, market_cap=1000.0, tax_rate_effective=0.27)
     assert inputs.cost_of_debt.value == pytest.approx(expected)

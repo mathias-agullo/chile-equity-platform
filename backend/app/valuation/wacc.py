@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.core.config import DEFAULT_CORPORATE_TAX_RATE
+from app.domain import supuestos
 from app.domain.models import Assumption
 
 # Umbrales de fiabilidad. No son datos: son reglas de validación documentadas
@@ -28,7 +29,6 @@ MIN_BETA_R2 = 0.20
 MIN_BETA = 0.40
 MAX_BETA = 2.50
 DEFAULT_BETA = 1.0
-DEFAULT_RISK_FREE = 0.045
 DEFAULT_DEBT_SPREAD = 0.025
 MAX_MARKET_COST_OF_DEBT = 0.20
 
@@ -162,14 +162,17 @@ def default_wacc_inputs(
     total_debt: float | None,
     market_cap: float | None,
     tax_rate_effective: float | None,
-    tpm_percent: float | None,
-    tpm_date: str | None,
+    currency: str = "CLP",
     as_of: date | None = None,
     book_equity: float | None = None,
 ) -> WACCInputs:
-    rf = None
-    if tpm_percent is not None:
-        rf = tpm_percent / 100.0
+    """Construye el WACC con la tasa libre de riesgo de la moneda de los flujos.
+
+    La TPM no se usa: es una tasa de corto plazo. Si no hay supuesto de tasa libre de
+    riesgo para la moneda, ``risk_free_rate.value`` queda en None y la valorización se bloquea.
+    """
+    rf_rate = supuestos.risk_free(currency)
+    rf = rf_rate.value
 
     kd = None
     kd_kind = "assumption_default"
@@ -185,23 +188,25 @@ def default_wacc_inputs(
             if rf is not None and kd < rf:
                 kd = rf
                 kd_kind = "assumption_default"
-                kd_source = "TPM (piso)"
+                kd_source = f"Tasa libre de riesgo en {currency} (piso)"
                 kd_note = (
                     f"La tasa implícita ({implied_kd:.1%}) es menor que la tasa libre de riesgo; "
-                    "nadie presta bajo ella, así que se usa la TPM. Editable."
+                    "nadie presta bajo ella, así que se usa la tasa libre de riesgo. Editable."
                 )
         else:
             kd_note = (
                 f"La tasa implícita ({implied_kd:.1%}) queda fuera de un rango razonable; "
-                "se reemplaza por TPM + 2,5 pp como supuesto editable."
+                "no se usa."
             )
-    if kd is None:
-        base = rf if rf is not None else DEFAULT_RISK_FREE
-        kd = base + DEFAULT_DEBT_SPREAD
+    if kd is None and rf is not None:
+        kd = rf + DEFAULT_DEBT_SPREAD
         kd_kind = "assumption_default"
-        kd_source = "TPM + prima de crédito estándar (supuesto)" if rf is not None else "Supuesto"
-        kd_note = kd_note if kd_note != "No calculable: faltan gastos financieros o deuda." else (
-            "Sin tasa implícita verificable: se asume TPM + 2,5 pp como costo de deuda. Editable."
+        kd_source = f"Tasa libre de riesgo en {currency} + prima de crédito de 2,5 pp (supuesto)"
+        kd_note = "Sin tasa implícita verificable: supuesto tasa libre de riesgo + 2,5 pp. Editable."
+    if kd is not None and kd_kind == "computed":
+        kd_note += (
+            " Aproximación: la línea «Costos financieros» puede incluir partidas distintas de "
+            "intereses (p. ej. diferencias de cambio); no se separan."
         )
 
     if tax_rate_effective is not None and 0 <= tax_rate_effective <= 1:
@@ -254,23 +259,8 @@ def default_wacc_inputs(
     )
 
     return WACCInputs(
-        risk_free_rate=Assumption(
-            value=rf, unit="%", kind="observed" if rf is not None else "assumption_default",
-            source="mindicador.cl / BCCh (TPM)" if rf is not None else None,
-            as_of=date.fromisoformat(tpm_date) if tpm_date else as_of,
-            rationale=(
-                "Se usa la TPM como proxy de tasa libre de riesgo en CLP. Es una tasa de "
-                "corto plazo: para un DCF de largo plazo debe reemplazarse por la tasa "
-                "de un bono soberano de plazo comparable (BCP-10)."
-            ),
-        ),
-        equity_risk_premium=Assumption(
-            value=None, unit="%", kind="assumption_default", source=None, as_of=as_of,
-            rationale=(
-                "Sin fuente gratuita verificable. Ingresar la prima de riesgo de mercado "
-                "usada por la casa de análisis (referencia típica: 5%–7%)."
-            ),
-        ),
+        risk_free_rate=supuestos.to_assumption(rf_rate),
+        equity_risk_premium=supuestos.to_assumption(supuestos.EQUITY_RISK_PREMIUM),
         beta=beta_assumption,
         cost_of_debt=Assumption(
             value=kd, unit="%", kind=kd_kind,  # type: ignore[arg-type]

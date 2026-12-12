@@ -11,6 +11,9 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from app.domain import supuestos
+from app.domain.models import Assumption  # noqa: F401  (re-export para pruebas)
+
 from app.analytics.panel import FinancialPanel
 from app.domain.enums import PeriodType
 from app.domain.models import Fact, PeriodMeta
@@ -91,3 +94,14 @@ def panel() -> FinancialPanel:
 @pytest.fixture
 def panel_financial() -> FinancialPanel:
     return make_panel(is_financial=True)
+
+
+@pytest.fixture(autouse=True)
+def test_risk_free_rates(monkeypatch):
+    """Tasas libres de riesgo de PRUEBA. No son datos: el motor exige un supuesto por moneda."""
+    for cur, value in (("CLP", 0.05), ("USD", 0.04)):
+        monkeypatch.setitem(
+            supuestos.RISK_FREE, cur,
+            supuestos.ManualRate(value=value, currency=cur, tenor="prueba", as_of=date(2026, 12, 11),
+                                 source="prueba (no es dato)", kind="observed",
+                                 justification="VALOR DE PRUEBA, no es un dato."))

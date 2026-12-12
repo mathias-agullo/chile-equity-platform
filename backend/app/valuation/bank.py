@@ -71,12 +71,14 @@ def value_bank(conn: sqlite3.Connection, ticker: str) -> BankResult:
         out.reason = "Faltan utilidad, patrimonio o número de acciones."
         return out
 
-    tpm, tpm_date = service._tpm(conn)
     market = default_wacc_inputs(
         beta_value=snapshot.beta, beta_benchmark=snapshot.beta_benchmark,
         beta_obs=snapshot.beta_observations, beta_r2=snapshot.beta_r_squared, interest_expense=None,
-        total_debt=None, market_cap=None, tax_rate_effective=None,
-        tpm_percent=tpm, tpm_date=tpm_date)
+        total_debt=None, market_cap=None, tax_rate_effective=None)
+    if market.risk_free_rate.value is None:
+        out.reason = ("Falta el supuesto de tasa libre de riesgo en CLP (app/domain/supuestos.py). "
+                      "No se usa la TPM como respaldo.")
+        return out
     out.fiscal_year = panel.periods[last].fiscal_year
     out.risk_free, out.beta, out.erp = market.risk_free_rate.value, market.beta.value, service.DEFAULT_ERP
     out.cost_of_equity = capm(out.risk_free, out.beta, out.erp)
@@ -93,8 +95,11 @@ def value_bank(conn: sqlite3.Connection, ticker: str) -> BankResult:
         out.reason = "La rentabilidad no supera el crecimiento supuesto: no hay valor que informar."
         return out
     out.supported = True
-    if out.current_price:
+    gap = service.date_gap_note(service._price_date(conn, ticker), panel.periods[last].end_date)
+    if out.current_price and not gap:
         out.upside = out.value_per_share / out.current_price - 1
+    if gap:
+        out.notes.append(gap)
     if len(recent) == 3 and recent[0] > recent[1] > recent[2]:
         out.notes.append("La rentabilidad sobre el patrimonio cayó en cada uno de los últimos 3 años.")
     out.notes.append(market.beta.rationale)

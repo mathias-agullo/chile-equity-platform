@@ -91,7 +91,11 @@ export default function Profile() {
             </Card>
             <Card>
               <Stat
-                label="Deuda neta"
+                label={
+                  summary.data.latest_period?.net_debt_includes_leases
+                    ? "Deuda neta (incluye pasivos por arrendamientos)"
+                    : "Deuda neta"
+                }
                 value={fmtMoney(summary.data.latest_period?.net_debt, summary.data.latest_period?.currency, { compact: true })}
                 small
                 title={fmtMoney(summary.data.latest_period?.net_debt, summary.data.latest_period?.currency)}

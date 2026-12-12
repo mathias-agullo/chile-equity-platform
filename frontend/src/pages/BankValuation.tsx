@@ -50,7 +50,7 @@ export default function BankValuation({ ticker, name }: { ticker: string; name: 
               columns={["Dato", "Valor"]}
               rows={[
                 ["Valor libro por acción", money(data.book_value_per_share)],
-                ["Tasa libre de riesgo (TPM)", fmtFractionPct(data.risk_free, 2)],
+                ["Referencia soberana nominal a 10 años (CLP)", fmtFractionPct(data.risk_free, 2)],
                 ["Beta", fmtNumber(data.beta, 2)],
                 ["Prima de mercado", fmtFractionPct(data.erp)],
                 ["Costo del patrimonio", fmtFractionPct(data.cost_of_equity, 2)],

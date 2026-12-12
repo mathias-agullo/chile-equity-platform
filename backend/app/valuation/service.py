@@ -12,6 +12,7 @@ y se devuelve el motivo, en lugar de completar con ceros.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 import pandas as pd
 
@@ -19,6 +20,7 @@ from app.analytics import market as market_analytics
 from app.analytics.panel import FinancialPanel, load_panel
 from app.core import cache
 from app.core.config import DATA_DIR, DEFAULT_DCF_HORIZON
+from app.domain import supuestos
 from app.domain.catalog import COMPANIES, SHARE_STRUCTURES
 from app.domain.models import Assumption, MarketSnapshot, MultipleOut
 from app.storage import repository as repo
@@ -26,9 +28,10 @@ from app.valuation.dcf import DCFCheck, DCFInputs, DCFResult, run_dcf
 from app.valuation.notes import GENERAL, confidence, review_notes
 from app.valuation.sensitivity import SensitivityMatrix, ScenarioSet, two_way
 from app.valuation.sensitivity import scenarios as build_scenarios
+from app.valuation.checks import InputError, check_rate, date_gap_note
 from app.valuation.wacc import WACCInputs, WACCResult, compute_wacc, default_wacc_inputs
 
-DEFAULT_ERP = 0.06
+DEFAULT_ERP = supuestos.EQUITY_RISK_PREMIUM.value  # supuesto explícito, no constante universal
 DEFAULT_TAX = 0.27
 # Umbral de credibilidad de la D&A informada (0,3% de los ingresos). Por debajo
 # de este nivel se considera que la fuente no capturó la partida.
@@ -89,9 +92,13 @@ def benchmark_series(conn: sqlite3.Connection, exclude: str | None = None) -> pd
 
 
 def _quote(conn: sqlite3.Connection, symbol: str) -> tuple[dict, str | None]:
-    """La última cotización buena, aunque Yahoo esté caído; viaja con su fecha."""
+    """Cotización guardada. Yahoo solo se consulta si no hay ninguna: dos ejecuciones dan lo mismo."""
     from app.providers.base import utc_now
     from app.providers.yahoo import YahooFinanceProvider
+
+    stored = repo.load_quote(conn, symbol)
+    if stored[0]:
+        return stored
 
     def fetch_and_save() -> dict:
         fresh = YahooFinanceProvider().fetch_quote(symbol)
@@ -106,6 +113,24 @@ def _quote(conn: sqlite3.Connection, symbol: str) -> tuple[dict, str | None]:
         except Exception:  # noqa: BLE001 - el mercado es complementario
             pass
     return repo.load_quote(conn, symbol)
+
+
+def _price_date(conn: sqlite3.Connection, ticker: str) -> date | None:
+    """Fecha de la cotización guardada (consulta a Yahoo; Yahoo no informa la hora del precio)."""
+    _, retrieved = repo.load_quote(conn, ticker)
+    return date.fromisoformat(retrieved[:10]) if retrieved else None
+
+
+def _fx_note(conn: sqlite3.Connection, currency: str | None) -> str | None:
+    """Identifica el tipo de cambio usado para convertir el precio CLP."""
+    if not currency or currency.upper() == "CLP":
+        return None
+    dolar = repo.macro_latest(conn).get("dolar")
+    if not dolar:
+        return "Sin tipo de cambio: el precio en USD no se pudo convertir."
+    return (f"Precio convertido a {currency.upper()} con el dólar observado más reciente "
+            f"({float(dolar['value']):,.2f} CLP por USD, dato del {str(dolar['date'])[:10]}, "
+            f"fuente: {dolar['source']}). No es el tipo de la fecha de valorización.")
 
 
 def _series_market_cap(conn: sqlite3.Connection, ticker: str, quote: dict,
@@ -304,13 +329,6 @@ def _ebitda_and_source(panel: FinancialPanel, idx: int) -> tuple[float | None, s
     return value, labels.get(source, "no disponible")
 
 
-def _tpm(conn: sqlite3.Connection) -> tuple[float | None, str | None]:
-    latest = repo.macro_latest(conn).get("tpm")
-    if not latest:
-        return None, None
-    return float(latest["value"]), str(latest["date"])[:10]
-
-
 def _tax_rate(panel: FinancialPanel) -> tuple[float | None, str]:
     idx = len(panel.periods) - 1
     pretax = panel.get("pretax_income", idx)
@@ -484,7 +502,6 @@ def _market_and_wacc(
         total_debt -= leases[1]  # los arriendos van como gasto en el flujo, no como deuda
         if interest is not None:
             interest -= panel.get("lease_interest", idx) or 0.0
-    tpm, tpm_date = _tpm(conn)
     market_cap = None
     fx = _fx_to_currency(conn, panel.currency)
     if snapshot and snapshot.market_cap and fx:
@@ -499,11 +516,18 @@ def _market_and_wacc(
         total_debt=total_debt,
         market_cap=market_cap,
         tax_rate_effective=tax_rate if tax_kind == "computed" else None,
-        tpm_percent=tpm,
-        tpm_date=tpm_date,
+        currency=(panel.currency or "CLP").upper(),
         as_of=period.end_date,
     )
-    wacc_inputs.equity_risk_premium.value = DEFAULT_ERP
+    cur = (panel.currency or "CLP").upper()
+    try:
+        check_rate(f"la tasa libre de riesgo en {cur}", wacc_inputs.risk_free_rate)
+        check_rate("la prima por riesgo de mercado", wacc_inputs.equity_risk_premium)
+    except InputError as exc:
+        raise ValuationUnsupported(
+            f"{exc} Ingrésala en app/domain/supuestos.py (RISK_FREE[\"{cur}\"]); "
+            "la plataforma no usa la TPM como respaldo."
+        ) from exc
 
     wacc_result = compute_wacc(wacc_inputs)
     if wacc_result.wacc is None:
@@ -511,19 +535,15 @@ def _market_and_wacc(
             "No se pudo construir el WACC con los datos disponibles. "
             + " ".join(wacc_result.warnings)
         )
-    if (panel.currency or "CLP").upper() != "CLP":
-        warnings.append(
-            f"Los flujos se proyectan en {panel.currency}, pero la tasa libre de riesgo "
-            "corresponde a la TPM en pesos. Mezclar monedas en el descuento es una "
-            "simplificación: para una valorización en moneda extranjera debería usarse "
-            "una tasa libre de riesgo en esa moneda."
-        )
     return (wacc_inputs, wacc_result, market_cap, snapshot, shares, shares_kind, shares_note,
             shares_source)
 
 
-def _terminal_growth(wacc: float, warnings: list[str]) -> float:
-    terminal_growth = 0.02
+def _terminal_growth(wacc: float, warnings: list[str], currency: str = "CLP") -> float:
+    rate = supuestos.terminal_growth(currency)
+    if rate.value is None:
+        raise ValuationUnsupported(f"Falta el crecimiento perpetuo en {currency}. {rate.justification}")
+    terminal_growth = rate.value
     if wacc - terminal_growth < 0.02:
         terminal_growth = max(wacc - 0.03, 0.0)
         warnings.append(
@@ -735,7 +755,7 @@ def _build_driver_inputs(
             "No se dispone de acciones en circulación verificables; el valor por acción "
             "no es calculable."
         )
-    terminal_growth = _terminal_growth(wacc_result.wacc, warnings)
+    terminal_growth = _terminal_growth(wacc_result.wacc, warnings, panel.currency or "CLP")
 
     assumptions = {
         "base_revenue": Assumption(value=revenue, unit="currency", kind="observed",
@@ -945,7 +965,7 @@ def _build_direct_inputs(
             "No se dispone de acciones en circulación verificables; el valor por acción "
             "no es calculable."
         )
-    terminal_growth = _terminal_growth(wacc_result.wacc, warnings)
+    terminal_growth = _terminal_growth(wacc_result.wacc, warnings, panel.currency or "CLP")
 
     assumptions = {
         "base_fcff": Assumption(
@@ -1159,8 +1179,23 @@ def value_ticker(
     inputs, wacc_result, warnings = resolved_inputs(conn, ticker, overrides, wacc_overrides)
     result = run_dcf(inputs, ticker=ticker,
                      current_price=_price_in_currency(conn, ticker, inputs.currency))
+    fiscal_end = load_panel(conn, ticker, "annual").periods[-1].end_date
+    warnings.append(f"Fecha de valorización: {fiscal_end:%d-%m-%Y} (cierre de estados financieros); "
+                    "el valor se refiere a esa fecha.")
+    if result.current_price is not None and (fx := _fx_note(conn, inputs.currency)):
+        warnings.append(fx)
+    gap = date_gap_note(_price_date(conn, ticker), fiscal_end)
+    if gap:
+        result.upside = None
+        warnings.append(gap)
+    tax = wacc_result.components["tax_rate"]
+    if tax is not None and tax > 0.35:
+        warnings.append(f"Tasa impositiva de {tax:.1%}: tasa efectiva de un año, conservada sin normalizar "
+                        "(37%–51% en los últimos cuatro ejercicios). Limitación visible.")
+    # "Cifra orientativa" solo si hay una cifra; sin valor no se contradice a sí misma.
+    general = [GENERAL] if result.value_per_share is not None else []
     result.checks += [DCFCheck(code="review_note", level="warning", message=m)
-                      for m in [*_review_notes(conn, ticker), GENERAL]]
+                      for m in [*_review_notes(conn, ticker), *general]]
     result.low, result.high = _value_range(conn, ticker, inputs)
     result.level = confidence(ticker, load_panel(conn, ticker, "annual").periods[-1].fiscal_year,
                               result.current_price, result.low, result.high)

@@ -21,3 +21,5 @@ venv/
 *.sqlite
 *.sqlite3
 *.log
+# Diagnóstico interno con fallos abiertos; no se publica en v1.0
+docs/AUDITORIA_FASE1.md

@@ -190,10 +190,13 @@ class Assumption(BaseModel):
 
     value: float | None = None
     unit: str = "ratio"
-    kind: Literal["observed", "computed", "assumption_default", "user_input"] = "assumption_default"
+    kind: Literal["observed", "computed", "assumption_default", "user_input", "manual_assumption"] = "assumption_default"
     source: str | None = None
     as_of: date | None = None
     rationale: str | None = None
+    currency: str | None = None
+    nominal: bool | None = None
+    term: str | None = None
 
 
 class MarketSnapshot(BaseModel):
